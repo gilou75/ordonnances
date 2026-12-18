@@ -1617,7 +1617,7 @@ window.__startApp = () => {
       basket.forEach(b => addHist(b.f, status));
       basket = []; saveBasket(); renderBasket();
       if (mode !== "send") setMsg(msgEl, "PDF enregistré : " + name + " (" + n + " page" + (n > 1 ? "s" : "") + ").", "ok");
-      if (target) offerNew(target);
+      if (target) finishDoc(target);
     } catch(e){
       const code = e && e.code;
       if (code === "declined") setMsg(m, "Téléchargement annulé.", "warn");
@@ -1643,7 +1643,7 @@ window.__startApp = () => {
     try { await state.downloads.save({ filename: name, data: blob }); }
     catch(e){ setMsg(m, e && e.code === "declined" ? "Envoi annulé." : "Le PDF n'a pas pu être préparé.", e && e.code === "declined" ? "warn" : "err"); return null; }
     const p = currentPatient(); const to = f.type === "lettre" ? "" : (p && p.email) || "";
-    m.innerHTML = ""; m.className = "msg ok";
+    m.innerHTML = ""; m.className = "msg ok"; m.dataset.keep = "1";
     m.append(document.createTextNode("PDF enregistré (" + name + "). Pour l'envoyer : ouvre-le depuis la notification ou Fichiers et touche « Partager », ou "));
     const a = document.createElement("a"); a.href = "mailto:" + encodeURI(to) + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
     a.textContent = "prépare un e-mail" + (to ? " à " + to : ""); a.target = "_blank"; a.rel = "noopener"; m.append(a);
@@ -1672,8 +1672,9 @@ window.__startApp = () => {
       let status = "téléchargée";
       if (mode === "send"){ const r = await sendPdf(blob, name, f, m); if (!r) return; status = r; }
       else { await state.downloads.save({ filename: name, data: blob }); setMsg(m, "PDF enregistré : " + name, "ok"); }
-      savedSnap = snap(); done[curType] = true; addHist(f, status); if (f.type === "lettre" && f.lettre) rememberCorresp(f.lettre); offerNew(m);
+      savedSnap = snap(); done[curType] = true; addHist(f, status); if (f.type === "lettre" && f.lettre) rememberCorresp(f.lettre);
       upsertPatient(f.type === "med" ? { civ: f.civ, nom: f.nom, prenom: f.prenom, ddn: $("ddn").value, last: f.lignes, lastDate: $("dateOrd").value || todayISO() } : { civ: f.civ, nom: f.nom, prenom: f.prenom, ddn: $("ddn").value });
+      finishDoc(m);
     } catch(e){
       const code = e && e.code;
       if (code === "declined") setMsg(m, "Téléchargement annulé.", "warn");
@@ -1697,8 +1698,9 @@ window.__startApp = () => {
       const blob = await buildPDF(f);
       const name = FILE_PREFIX[f.type] + safeName(f.nom) + (f.prenom ? "_" + safeName(f.prenom) : "") + "_" + ($("dateOrd").value || todayISO()) + ".pdf";
       await navigator.share({ files: [new File([blob], name, { type: "application/pdf" })], title: "Ordonnance " + f.patient });
-      setMsg(m, "Ordonnance partagée.", "ok"); savedSnap = snap(); done[curType] = true; addHist(f, "téléchargée"); if (f.type === "lettre" && f.lettre) rememberCorresp(f.lettre); offerNew(m);
+      setMsg(m, "Ordonnance partagée.", "ok"); savedSnap = snap(); done[curType] = true; addHist(f, "téléchargée"); if (f.type === "lettre" && f.lettre) rememberCorresp(f.lettre);
       upsertPatient(f.type === "med" ? { civ: f.civ, nom: f.nom, prenom: f.prenom, ddn: $("ddn").value, last: f.lignes, lastDate: $("dateOrd").value || todayISO() } : { civ: f.civ, nom: f.nom, prenom: f.prenom, ddn: $("ddn").value });
+      finishDoc(m);
     } catch(e){
       if (e && e.name === "AbortError") setMsg(m, "Partage annulé.", "warn");
       else { btn.hidden = true; setMsg(m, "Le partage direct n'est pas autorisé dans cet affichage : utilise « Télécharger le PDF ».", "err"); }
@@ -2684,11 +2686,23 @@ window.__startApp = () => {
     try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch(e){ window.scrollTo(0, 0); }
     $("nom").focus();
   }
+  function goHomeDone(text){
+    show("home");
+    const e = document.createElement("div"); e.className = "card"; e.style.cssText = "border-color:var(--ok);color:var(--ok);font-weight:600";
+    e.textContent = "✓ " + (text || "Document terminé.");
+    $("basket1").before(e); setTimeout(() => e.remove(), 8000);
+  }
+  function finishDoc(m){
+    if (m.dataset.keep){ delete m.dataset.keep; offerNew(m); return; }
+    const t = m.textContent; setMsg(m, ""); goHomeDone(t);
+  }
   function offerNew(m){
+    const h = document.createElement("button"); h.type = "button"; h.className = "btn"; h.style.cssText = "display:block;margin-top:10px";
+    h.textContent = "🏠 Retour à l'accueil"; h.onclick = () => { setMsg(m, ""); show("home"); };
     const a = document.createElement("button"); a.type = "button"; a.className = "linkbtn"; a.textContent = "Autre ordonnance (même patient)";
     a.style.marginLeft = "8px"; a.onclick = () => show("home"); m.append(a);
     const b = document.createElement("button"); b.type = "button"; b.className = "linkbtn"; b.textContent = "Nouveau patient";
-    b.style.marginLeft = "12px"; b.onclick = () => { resetForm(); show("home"); }; m.append(b);
+    b.style.marginLeft = "12px"; b.onclick = () => { resetForm(); show("home"); }; m.append(b, h);
   }
   const done = {};
   $("newPatient").onclick = () => {
