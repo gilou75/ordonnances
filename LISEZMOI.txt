@@ -1,0 +1,94 @@
+ORDONNANCES — application installable (Android, ordinateur)
+============================================================
+
+Ce que contient ce dossier
+--------------------------
+index.html            l'application
+meds.json             base des médicaments (BDPM, version du 03/11/2026, avec la DCI)
+manifest.webmanifest  ce qui rend l'application installable
+sw.js                 fonctionnement hors ligne
+icon-192.png, icon-512.png   icônes
+
+L'application est VIERGE : aucun nom, aucune signature, aucun code-barres, aucun patient.
+Chaque praticien la configure au premier lancement, sur son propre téléphone.
+
+
+1. METTRE L'APPLICATION EN LIGNE (une seule fois, gratuit)
+----------------------------------------------------------
+a) Crée un compte sur https://github.com
+b) « + » en haut à droite > « New repository »
+   Nom : ordonnances    Visibilité : Public    > « Create repository »
+c) Sur la page du dépôt : « uploading an existing file »
+   Fais glisser TOUS les fichiers de ce dossier (pas le dossier lui-même) > « Commit changes »
+d) « Settings » > « Pages » > Source : « Deploy from a branch », Branch : « main » / « (root) » > « Save »
+e) Après 1 à 2 minutes, l'adresse apparaît, du type :
+   https://TON-PSEUDO.github.io/ordonnances/
+
+Le dépôt public ne contient AUCUNE donnée personnelle ni donnée patient.
+
+
+2. INSTALLER SUR ANDROID
+------------------------
+a) Ouvre l'adresse dans Chrome
+b) Menu ⋮ > « Installer l'application » (ou « Ajouter à l'écran d'accueil »)
+c) Ouvre l'application depuis son icône
+
+Sur ordinateur : même adresse dans Chrome ou Edge, icône « Installer » dans la barre d'adresse.
+
+
+3. PREMIER LANCEMENT (chaque praticien, sur son appareil)
+---------------------------------------------------------
+a) Choisis un CODE de 4 à 8 chiffres. Il chiffre toutes les données de l'appareil.
+   ⚠ Sans ce code, les données ne peuvent pas être récupérées.
+b) Réglages > « En-tête de l'ordonnance » : nom, spécialité, TITRES, lieu d'exercice, ville > Enregistrer
+c) Réglages > Codes-barres RPPS et AM : « Générer », tape le numéro > Créer
+d) La signature n'est PAS enregistrée : elle se dessine au doigt à chaque validation
+   d'un document (« Je valide » puis « Signer et valider »). Le nom du médecin est
+   imprimé en arrière-plan sous la signature.
+e) Réglages > Sécurité : « Activer le déverrouillage par empreinte » (si le téléphone le permet)
+
+
+4. SÉCURITÉ
+-----------
+- Ouverture par code et/ou empreinte digitale ; verrouillage automatique (1 à 30 min, réglable).
+- Toutes les données (patients, antécédents, allergies, historique avec les signatures, correspondants)
+  sont chiffrées sur l'appareil (AES-256, clé dérivée du code). Rien n'est envoyé sur internet,
+  sauf les documents que tu choisis d'envoyer.
+- Garde un code de verrouillage sur le téléphone lui-même.
+
+
+5. SAUVEGARDE ET CHANGEMENT D'APPAREIL
+--------------------------------------
+Réglages > Sécurité et sauvegarde :
+- « Exporter » crée un fichier de sauvegarde CHIFFRÉ (il s'ouvre avec ton code).
+- « Restaurer » sur un autre appareil remplace ses données par celles de la sauvegarde
+  (on déverrouille ensuite avec le code de l'appareil d'origine).
+Pense à exporter régulièrement : si le téléphone est perdu ou si les données de Chrome
+sont effacées, la sauvegarde est le seul moyen de tout récupérer.
+
+
+6. TRANSFORMER EN APK (optionnel)
+---------------------------------
+Une fois l'application en ligne (étape 1) :
+a) Va sur https://www.pwabuilder.com
+b) Colle l'adresse https://TON-PSEUDO.github.io/ordonnances/ > « Start »
+c) « Package for stores » > Android > « Generate » : tu obtiens un fichier .apk (et .aab pour le Play Store)
+d) Copie l'.apk sur le téléphone et installe-le (autoriser l'installation d'applications inconnues)
+⚠ GARDE précieusement le fichier de signature (« signing key ») fourni par PWABuilder :
+  il est indispensable pour publier une mise à jour du même APK.
+Note : l'APK est une enveloppe de la version en ligne ; il se met à jour avec elle.
+
+
+7. METTRE À JOUR L'APPLICATION
+------------------------------
+Remplace les fichiers sur GitHub (glisser-déposer > Commit). Les téléphones reçoivent la
+nouvelle version à l'ouverture suivante (en ligne). Les données des utilisateurs ne sont pas touchées.
+Base des médicaments : un nouveau meds.json (à générer depuis les fichiers BDPM) suffit.
+
+
+RAPPEL
+------
+Ce n'est pas un logiciel d'aide à la prescription certifié (LAP) ni une « ordonnance numérique »
+au sens de l'Assurance Maladie. L'alerte allergie est une aide et ne remplace pas la vérification
+du prescripteur. Chaque praticien reste responsable de ses prescriptions et des données de ses patients.
+Données médicaments : Base de données publique des médicaments (base-donnees-publique.medicaments.gouv.fr).
