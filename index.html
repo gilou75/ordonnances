@@ -706,7 +706,7 @@ window.VAULT = (() => {
   const b64 = u => btoa(String.fromCharCode(...new Uint8Array(u)));
   const ub64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
   const rnd = n => crypto.getRandomValues(new Uint8Array(n));
-  let db = null, data = {}, dk = null, meta = null, timer = null, unlocked = false;
+  let db = null, data = {}, dk = null, meta = null, timer = null, unlocked = false, pendingBio = null;
   const idb = () => db ? Promise.resolve(db) : new Promise((res, rej) => {
     const r = indexedDB.open("ordonnances", 1);
     r.onupgradeneeded = () => r.result.createObjectStore("kv");
@@ -754,19 +754,30 @@ window.VAULT = (() => {
     },
     // ---- fingerprint (WebAuthn PRF) ----
     async bioSupported(){ try { return !!(window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); } catch(e){ return false; } },
+    // Two steps: create the passkey, then read its secret. Some Android passkey managers (Samsung Pass)
+    // report nothing about PRF at creation but do return the secret afterwards, so only the read decides.
+    // If the read is interrupted, the passkey is kept in memory and the next tap resumes there.
     async enableBio(){
-      const prfSalt = rnd(32);
-      const cred = await navigator.credentials.create({ publicKey: {
-        challenge: rnd(32), rp: { name: "Ordonnances" }, user: { id: rnd(16), name: "praticien", displayName: "Praticien" },
-        pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
-        authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "preferred" },
-        extensions: { prf: { eval: { first: prfSalt } } } } });
-      const ext = cred.getClientExtensionResults ? cred.getClientExtensionResults() : {};
-      if (!ext.prf || ext.prf.enabled === false) throw new Error("prf");
-      let secret = ext.prf.results && ext.prf.results.first;
-      if (!secret) secret = await this._bioSecret(cred.rawId, prfSalt);
-      meta.bio = { id: b64(cred.rawId), salt: b64(prfSalt), w: await wrap(await aes(new Uint8Array(secret).slice(0, 32)), this._raw) };
-      await kvSet("meta", meta);
+      if (!pendingBio){
+        const prfSalt = rnd(32);
+        if (!meta.bioUser) meta.bioUser = b64(rnd(16)); // stable on this device: a retry replaces the passkey instead of piling up
+        const cred = await navigator.credentials.create({ publicKey: {
+          challenge: rnd(32), rp: { name: "Ordonnances" }, user: { id: ub64(meta.bioUser), name: "praticien", displayName: "Praticien" },
+          pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+          // "required": on Android, only a real passkey goes to a manager that can provide the secret
+          authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "required", requireResidentKey: true },
+          extensions: { prf: { eval: { first: prfSalt } } } } });
+        const ext = (cred.getClientExtensionResults ? cred.getClientExtensionResults() : {}).prf;
+        pendingBio = { id: cred.rawId, salt: prfSalt, secret: ext && ext.results && ext.results.first };
+        await kvSet("meta", meta);
+      }
+      const p = pendingBio;
+      if (!p.secret){
+        try { p.secret = await this._bioSecret(p.id, p.salt); }
+        catch(e){ if ((e && e.message === "prf") || p.retried){ pendingBio = null; throw e; } p.retried = true; throw new Error("resume"); }
+      }
+      meta.bio = { id: b64(p.id), salt: b64(p.salt), w: await wrap(await aes(new Uint8Array(p.secret).slice(0, 32)), this._raw) };
+      await kvSet("meta", meta); pendingBio = null;
     },
     async _bioSecret(rawId, prfSalt){
       const a = await navigator.credentials.get({ publicKey: { challenge: rnd(32), allowCredentials: [{ type: "public-key", id: rawId }], userVerification: "required", extensions: { prf: { eval: { first: prfSalt } } } } });
@@ -780,7 +791,7 @@ window.VAULT = (() => {
     },
     async disableBio(){ delete meta.bio; await kvSet("meta", meta); },
     // ---- backup: the encrypted vault + its wrapped key (opens with the same code) ----
-    async exportBackup(){ await persist(); const m = { ...meta }; delete m.bio; return JSON.stringify({ type: "ordonnances-sauvegarde", v: 1, date: new Date().toISOString(), meta: m, vault: await kvGet("vault") }); },
+    async exportBackup(){ await persist(); const m = { ...meta }; delete m.bio; delete m.bioUser; return JSON.stringify({ type: "ordonnances-sauvegarde", v: 1, date: new Date().toISOString(), meta: m, vault: await kvGet("vault") }); },
     async importBackup(txt){
       const b = JSON.parse(txt); if (!b || b.type !== "ordonnances-sauvegarde" || !b.meta || !b.vault) throw new Error("format");
       await kvSet("meta", b.meta); await kvSet("vault", b.vault);
@@ -859,12 +870,22 @@ window.VAULT = (() => {
       $("secBio").hidden = !ok; $("secBioNo").hidden = ok;
       $("secBio").textContent = VAULT.hasBio() ? "Désactiver l'empreinte" : "☝️ Activer le déverrouillage par empreinte";
     };
+    const bioErr = e => {
+      const m = e && e.message, n = (e && e.name) || "inconnue";
+      if (m === "prf") return "L'empreinte est lue, mais le gestionnaire de mots de passe choisi ne fournit pas la clé qui protège tes données. Réessaie en choisissant « Gestionnaire de mots de passe de Google » quand le téléphone demande où enregistrer la clé d'accès. Sinon, garde le code. (PRF)";
+      if (m === "resume") return "Presque fini : touche encore le bouton et pose ton doigt une deuxième fois.";
+      if (n === "NotAllowedError") return "Activation annulée ou délai dépassé. Vérifie qu'une empreinte est enregistrée dans les réglages du téléphone, puis réessaie. (" + n + ")";
+      return "Activation impossible sur ce téléphone : garde le code. (" + n + ")";
+    };
     bioUi();
     $("secBio").onclick = async () => {
+      if ($("secBio").disabled) return; $("secBio").disabled = true;
+      if (!VAULT.hasBio()) sm("Pose ton doigt quand le téléphone le demande (une ou deux fois).");
       try {
         if (VAULT.hasBio()){ await VAULT.disableBio(); sm("Empreinte désactivée.", "ok"); }
         else { await VAULT.enableBio(); sm("Empreinte activée : elle sera proposée à l'ouverture.", "ok"); }
-      } catch(e){ sm(e && e.message === "prf" ? "Ce téléphone ne permet pas encore de chiffrer avec l'empreinte : garde le code." : "Activation annulée ou impossible.", "warn"); }
+      } catch(e){ sm(bioErr(e), "warn"); }
+      $("secBio").disabled = false;
       bioUi();
     };
     $("secPin").onclick = async () => {
