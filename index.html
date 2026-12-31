@@ -14,7 +14,7 @@
     --accent:#1f4e79; --accent-ink:#fff; --ok:#1d7a46; --warn:#a15c00; --err:#b42318;
   }
   @media (prefers-color-scheme: dark){
-    :root{ --bg:#14171c; --card:#1d2128; --ink:#e8eaee; --muted:#9aa3af; --line:#2c323b; --accent:#5b9bd5; --accent-ink:#0d1117; }
+    :root{ --bg:#14171c; --card:#1d2128; --ink:#e8eaee; --muted:#9aa3af; --line:#2c323b; --accent:#5b9bd5; --accent-ink:#0d1117; --ok:#4cc38a; --warn:#e0a040; --err:#ff7b6e; }
   }
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -57,6 +57,10 @@
   .genrow{display:flex;gap:8px;align-items:center;padding:0 0 10px}
   .genrow input{flex:1}
   .genrow .btn{width:auto;padding:10px 14px}
+  .medsearch{margin:16px 0 10px;padding:14px;border:2px solid var(--accent);border-radius:14px;background:color-mix(in srgb, var(--accent) 12%, var(--card))}
+  .medsearch label{margin:0 0 8px;font-size:17px;font-weight:700;color:var(--ink)}
+  .medsearch input{background:var(--card);border:1.5px solid var(--accent);padding:13px 12px;font-size:17px}
+  .medsearch input:focus{outline:3px solid color-mix(in srgb, var(--accent) 45%, transparent);outline-offset:1px}
   .medres{margin-top:6px;border-radius:10px;overflow:hidden}
   .medres button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:14px;padding:10px 11px;cursor:pointer}
   .medres button:last-child{border-bottom:0}
@@ -204,10 +208,12 @@
       <div class="chips" id="models" style="margin-top:0"></div>
       <p class="msg" id="modelMsg" style="margin:6px 0 0"></p>
       <div id="medTools">
-      <label for="medq" style="margin-top:0">Rechercher un médicament</label>
-      <input id="medq" type="search" autocomplete="off" placeholder="ex. dymista, doliprane 1000…">
+      <div class="medsearch">
+      <label for="medq"><span aria-hidden="true">💊</span> Ajouter un médicament</label>
+      <input id="medq" type="search" autocomplete="off" placeholder="Nom ou DCI, ex. doliprane 1000">
       <p class="msg" id="addMsg" style="margin:6px 0 0"></p>
       <div id="medres" class="medres"></div>
+      </div>
       <div id="poso" class="poso" hidden>
         <b id="posoName"></b>
         <div class="row">
@@ -1743,21 +1749,49 @@ window.__startApp = () => {
     savePatients(); renderSugg(); renderPatCount(); broadcast();
   }
   // ---------- allergies: alert when a prescribed line matches the patient's allergies ----------
+  // [pattern read in the allergy text, drugs of the class (read in the allergy text AND in the prescribed line), label, words read in the prescribed line only]
   const ALLERGY_CLASSES = [
-    [/penicil|betalactam|beta-lactam|amoxi/, ["amoxicilline","ampicilline","pivmecillinam","benzylpenicilline","phenoxymethylpenicilline","cloxacilline","oxacilline","piperacilline","ticarcilline","temocilline","augmentin","clamoxyl","orbenine","extencilline","oracilline","selexid"], "pénicillines"],
-    [/cephalo|betalactam|beta-lactam/, ["cefalexine","cefadroxil","cefaclor","cefuroxime","cefpodoxime","cefixime","ceftriaxone","cefotaxime","cefazoline","ceftazidime","cefepime","cefoxitine","ceftaroline","orelox","zinnat","rocephine","oroken"], "céphalosporines"],
-    [/ains|anti-inflammatoire|antiinflammatoire/, ["ibuprofene","ketoprofene","diclofenac","naproxene","acide acetylsalicylique","aspirine","celecoxib","etoricoxib","indometacine","piroxicam","meloxicam","flurbiprofene","acide niflumique","acide mefenamique","aceclofenac","tenoxicam","nabumetone","advil","nurofen","spifen","profenid","bi-profenid","voltarene","apranax","antadys","celebrex","arcoxia","kardegic","aspegic"], "AINS"],
+    [/penicil|betalactam|beta-lactam|amoxi/, ["amoxicilline","ampicilline","pivmecillinam","benzylpenicilline","phenoxymethylpenicilline","cloxacilline","oxacilline","piperacilline","ticarcilline","temocilline","augmentin","clamoxyl","orbenine","extencilline","oracilline","selexid","flucloxacilline"], "pénicillines"],
+    [/cephalo|betalactam|beta-lactam/, ["cefalexine","cefadroxil","cefaclor","cefuroxime","cefpodoxime","cefixime","ceftriaxone","cefotaxime","cefazoline","ceftazidime","cefepime","cefoxitine","ceftaroline","orelox","zinnat","rocephine","oroken","cefiderocol","ceftobiprole","ceftolozane"], "céphalosporines"],
+    [/\bains\b|anti-inflammatoire|antiinflammatoire/, ["ibuprofene","ketoprofene","diclofenac","naproxene","celecoxib","etoricoxib","indometacine","piroxicam","meloxicam","flurbiprofene","acide niflumique","acide mefenamique","aceclofenac","tenoxicam","nabumetone","advil","nurofen","spifen","profenid","bi-profenid","voltarene","apranax","antadys","celebrex","arcoxia","dexketoprofene","ketorolac","etodolac","fenoprofene","acide tiaprofenique","morniflumate"], "AINS", ["acide acetylsalicylique","aspirine","kardegic","aspegic"]],
     [/aspirine|acetylsalicyl/, ["acide acetylsalicylique","aspirine","kardegic","aspegic","resitune"], "aspirine"],
     [/macrolide/, ["azithromycine","clarithromycine","erythromycine","spiramycine","roxithromycine","josamycine","zithromax","zeclar","rovamycine","rulid"], "macrolides"],
-    [/quinolone/, ["ciprofloxacine","levofloxacine","ofloxacine","moxifloxacine","norfloxacine","loméfloxacine","ciflox","tavanic","oflocet","izilox"], "fluoroquinolones"],
+    [/quinolone/, ["ciprofloxacine","levofloxacine","ofloxacine","moxifloxacine","norfloxacine","loméfloxacine","ciflox","tavanic","oflocet","izilox","delafloxacine"], "fluoroquinolones"],
     [/sulfamide|sulfonamide|bactrim/, ["sulfamethoxazole","cotrimoxazole","bactrim","sulfadiazine","sulfasalazine"], "sulfamides"],
-    [/codeine|opiac|opioid|morphin|morphine/, ["codeine","morphine","tramadol","oxycodone","hydromorphone","fentanyl","tapentadol","dihydrocodeine","nalbuphine","buprenorphine","sufentanil","codoliprane","dafalgan codeine","ixprim","zaldiar","topalgic","contramal","skenan","actiskenan","oxycontin","oxynorm"], "opioïdes"],
-    [/iode|iodé|iodee|produit de contraste/, ["produit de contraste","avec injection","injection de produit","iode","povidone","betadine"], "iode / produits de contraste"],
+    [/codeine|opiac|opioid|morphin|morphine/, ["codeine","morphine","tramadol","oxycodone","hydromorphone","fentanyl","tapentadol","dihydrocodeine","nalbuphine","buprenorphine","sufentanil","codoliprane","dafalgan codeine","ixprim","zaldiar","topalgic","contramal","skenan","actiskenan","oxycontin","oxynorm","opium","methadone","alfentanil","remifentanil","ethylmorphine"], "opioïdes"],
+    [/\biode[es]{0,2}\b|produit de contraste/, ["iode"], "iode / produits de contraste", ["iodee","produit de contraste","avec injection","injection de produit","betadine"]],
+    [/povidone|betadine/, ["povidone iodee","polyvidone iodee","betadine"], "povidone iodée"],
     [/paracetamol/, ["paracetamol","doliprane","dafalgan","efferalgan","codoliprane","ixprim","zaldiar","perfalgan"], "paracétamol"],
     [/latex/, [], "latex"],
     [/metamizol|noramidopyrine/, ["metamizole","noramidopyrine"], "métamizole"],
     [/heparine|heparin/, ["heparine","enoxaparine","tinzaparine","dalteparine","nadroparine","lovenox","innohep","fragmine","fraxiparine","calciparine"], "héparines"]
   ];
+  // whole words, plural and suffixes allowed ("dolipranetabs"), but "iode" is not read in "iodée" nor "morphine" in "apomorphine"
+  const wordRe = ws => ws && ws.length ? new RegExp("(?:^|[^a-z0-9])(?:" + ws.map(norm).map(w => w === "iode" ? "iodes?(?![a-z0-9])" : w).join("|") + ")") : /$^/;
+  let allergyRes = null, brandCls = null;
+  const allergyRules = () => allergyRes || (allergyRes = ALLERGY_CLASSES.map(([re, words, label, lineOnly]) => ({ re, label, drug: wordRe(words), line: wordRe(words.concat(lineOnly || [])) })));
+  // brand name -> classes of its ingredients, read from the drug database; only the classes shared by every product of the brand
+  function brandClasses(kind){
+    if (!brandCls){
+      if (!meds) return new Map();
+      brandCls = { drug: new Map(), line: new Map() };
+      for (const [name, dl] of meds){
+        if (!dl || dl === name) continue;
+        const brand = norm(name).split(/[^a-z0-9-]/)[0]; const dci = norm(dl).replace(/\s\([^()]*\)$/, "");
+        if (brand.length < 4 || dci.includes(brand)) continue;
+        for (const k of ["drug", "line"]){
+          const cls = allergyRules().filter(c => c[k].test(dci)).map(c => c.label), m = brandCls[k];
+          m.set(brand, m.has(brand) ? m.get(brand).filter(l => cls.includes(l)) : cls);
+        }
+      }
+    }
+    return brandCls[kind];
+  }
+  // classes named in a normalized text: kind "drug" = the patient's allergies, "line" = a prescribed line
+  function classesIn(txt, kind){
+    const byBrand = new Set(txt.split(/[^a-z0-9-]+/).flatMap(w => brandClasses(kind).get(w) || []));
+    return allergyRules().filter(c => (kind === "drug" && c.re.test(txt)) || c[kind].test(txt) || byBrand.has(c.label)).map(c => c.label);
+  }
   function currentPatient(){
     const k = keyOf({ nom: $("nom").value.trim().toUpperCase(), prenom: $("prenom").value.trim(), ddn: $("ddn").value });
     const p = patients[k]; return p && !p.del ? p : null;
@@ -1766,7 +1800,7 @@ window.__startApp = () => {
     const p = currentPatient(); if (!p || !p.allergies || !p.allergies.trim()) return [];
     if (curType !== "med" && curType !== "radio") return [];
     const L = norm(line); const A = norm(p.allergies); const hits = new Set();
-    for (const [re, words, label] of ALLERGY_CLASSES){ if (re.test(A) && words.some(w => L.includes(norm(w)))) hits.add(label); }
+    const inLine = classesIn(L, "line"); for (const c of classesIn(A, "drug")){ if (inLine.includes(c)) hits.add(c); }
     // direct word match: any allergy word (>=5 letters) found in the line
     A.split(/[^a-z0-9-]+/).filter(w => w.length >= 5 && !["allergie","intolerance","urticaire","oedeme","quincke","eruption","choc","anaphylaxie","severe","grave","cutanee","prurit","nausees"].includes(w))
       .forEach(w => { if (L.includes(w)) hits.add(w); });
