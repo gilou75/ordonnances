@@ -4,7 +4,7 @@ ORDONNANCES — application installable (Android, ordinateur)
 Ce que contient ce dossier
 --------------------------
 index.html            l'application
-meds.json             base des médicaments (BDPM, version du 03/11/2026, avec la DCI)
+meds.json             base des médicaments (BDPM, version du 30/11/2026, avec la DCI)
 manifest.webmanifest  ce qui rend l'application installable
 sw.js                 fonctionnement hors ligne
 icon-192.png, icon-512.png   icônes
@@ -83,7 +83,9 @@ Note : l'APK est une enveloppe de la version en ligne ; il se met à jour avec e
 ------------------------------
 Remplace les fichiers sur GitHub (glisser-déposer > Commit). Les téléphones reçoivent la
 nouvelle version à l'ouverture suivante (en ligne). Les données des utilisateurs ne sont pas touchées.
-Base des médicaments : un nouveau meds.json (à générer depuis les fichiers BDPM) suffit.
+Base des médicaments : télécharger CIS_bdpm.txt et CIS_COMPO_bdpm.txt sur le site de la BDPM, puis lancer
+  python3 outils/generer_meds.py CIS_bdpm.txt CIS_COMPO_bdpm.txt meds.json
+Changer ensuite les dates BDPM_DATE et BDPM_SITE et le texte « version du » dans index.html, et VERSION dans sw.js.
 
 
 RAPPEL
